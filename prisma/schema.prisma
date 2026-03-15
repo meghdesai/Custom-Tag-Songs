@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  spotifyUserId      String              @unique
+  displayName        String
+  email              String?
+  country            String?
+  imageUrl           String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  spotifyAccount     SpotifyAccount?
+  sessions           Session[]
+  savedTracks        UserSavedTrack[]
+  playlistImports    PlaylistImport[]
+  tags               Tag[]
+  trackNotes         TrackNote[]
+  memory             UserMemory?
+  savedQueries       SavedQuery[]
+  generatedPlaylists GeneratedPlaylist[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SpotifyAccount {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  tokenType    String
+  scope        String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Artist {
+  id              String       @id @default(cuid())
+  spotifyArtistId String?      @unique
+  name            String
+  tracks          TrackArtist[]
+}
+
+model Album {
+  id             String   @id @default(cuid())
+  spotifyAlbumId String?  @unique
+  title          String
+  imageUrl       String?
+  releaseDate    String?
+  releaseYear    Int?
+  tracks         Track[]
+}
+
+model Track {
+  id              String                @id @default(cuid())
+  spotifyTrackId  String                @unique
+  spotifyUri      String
+  title           String
+  durationMs      Int
+  previewUrl      String?
+  explicit        Boolean
+  popularity      Int?
+  discNumber      Int?
+  trackNumber     Int?
+  albumId         String?
+  language        String?
+  rawJson         String
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  album           Album?                @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  artists         TrackArtist[]
+  savedByUsers    UserSavedTrack[]
+  playlistImports PlaylistImportTrack[]
+  tags            TrackTag[]
+  noteEntries     TrackNote[]
+
+  @@index([albumId])
+}
+
+model TrackArtist {
+  id       String @id @default(cuid())
+  trackId  String
+  artistId String
+  position Int
+  track    Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+
+  @@unique([trackId, artistId])
+  @@unique([trackId, position])
+  @@index([artistId])
+}
+
+model UserSavedTrack {
+  id         String   @id @default(cuid())
+  userId     String
+  trackId    String
+  addedAt    DateTime
+  importedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, trackId])
+  @@index([trackId])
+}
+
+model PlaylistImport {
+  id                String                @id @default(cuid())
+  userId            String
+  spotifyPlaylistId String
+  name              String
+  ownerSpotifyUserId String?
+  snapshotId        String?
+  imageUrl          String?
+  importedAt        DateTime              @default(now())
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tracks            PlaylistImportTrack[]
+
+  @@unique([userId, spotifyPlaylistId])
+  @@index([spotifyPlaylistId])
+}
+
+model PlaylistImportTrack {
+  id               String         @id @default(cuid())
+  playlistImportId String
+  trackId          String
+  position         Int
+  playlistImport   PlaylistImport @relation(fields: [playlistImportId], references: [id], onDelete: Cascade)
+  track            Track          @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistImportId, trackId])
+  @@unique([playlistImportId, position])
+  @@index([trackId])
+}
+
+model Tag {
+  id             String    @id @default(cuid())
+  userId         String
+  name           String
+  normalizedName String
+  color          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tracks         TrackTag[]
+
+  @@unique([userId, normalizedName])
+  @@index([userId])
+}
+
+model TrackTag {
+  id        String   @id @default(cuid())
+  trackId    String
+  tagId      String
+  weight     Int      @default(1)
+  createdAt  DateTime @default(now())
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([trackId, tagId])
+  @@index([tagId])
+}
+
+model TrackNote {
+  id        String   @id @default(cuid())
+  userId    String
+  trackId   String
+  note      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, trackId])
+  @@index([trackId])
+}
+
+model UserMemory {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SavedQuery {
+  id         String   @id @default(cuid())
+  userId     String
+  prompt     String
+  parsedJson String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model GeneratedPlaylist {
+  id                String   @id @default(cuid())
+  userId            String
+  name              String
+  prompt            String
+  parsedJson        String
+  spotifyPlaylistId String?
+  spotifyPlaylistUrl String?
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
