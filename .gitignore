@@ -33,6 +33,12 @@ yarn-error.log*
 # env files
 .env
 
+# local sqlite
+prisma/dev.db
+prisma/dev.db-journal
+prisma/dev.db-shm
+prisma/dev.db-wal
+
 # vercel
 .vercel
 
